@@ -12,7 +12,6 @@ import * as Switch from '@radix-ui/react-switch'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { createPost, updatePost } from '@/actions/posts'
 import { useToast } from '@/components/ui/toast'
 import { BlogEditor } from '@/components/dashboard/BlogEditor'
 import { compressImage } from '@/lib/compressImage'
@@ -242,11 +241,22 @@ export function PostForm({ locale, post }: { locale: string; post?: PostEditData
       setField('github_url', data.github_url)
       setField('live_demo_url', data.live_demo_url)
       setField('locale', locale)
+      if (post) formData.append('post_id', post.id)
       
       techStack.forEach(t => formData.append('tech_stack', t))
 
-      const call = (): Promise<ActionResult> =>
-        (post ? updatePost(post.id, formData) : createPost(formData)) as Promise<ActionResult>
+      // The save goes to a route handler now. As a server action it finished in
+      // ~300ms but its streamed reply sometimes never reached the browser, which
+      // then waited 20-40s and reported a dropped connection for a save that had
+      // in fact succeeded. A plain JSON response arrives in ~150ms.
+      const call = async (): Promise<ActionResult> => {
+        const response = await fetch('/api/posts/save', { method: 'POST', body: formData })
+        const payload = (await response.json().catch(() => null)) as ActionResult | null
+        if (!payload) {
+          throw new Error(`Unexpected response from the server (${response.status})`)
+        }
+        return payload
+      }
 
       // A reply can be lost or stalled long after the server answered (seen:
       // 19.6s in the browser for a 359ms save, and one save whose response
