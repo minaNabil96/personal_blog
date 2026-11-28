@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/toast'
 import { BlogEditor } from '@/components/dashboard/BlogEditor'
 import { compressImage } from '@/lib/compressImage'
 import { uploadImage } from '@/lib/uploadImage'
+import { ping } from '@/lib/ping'
 
 const LOCALES = ['ar', 'en', 'ru'] as const
 
@@ -269,6 +270,12 @@ export function PostForm({ locale, post }: { locale: string; post?: PostEditData
           return { ok: false as const, error }
         }
       }
+
+      // Wake the connection before the POST. Browsers retry a GET on a dead
+      // connection but not a POST, so a save could be written and still be
+      // reported as unreachable. A ping that stalls heals the connection in the
+      // background; it is capped so an unreachable network still gets to try.
+      await Promise.race([ping(), new Promise((resolve) => setTimeout(resolve, 8_000))])
 
       let outcome = await attempt(10_000)
       if (!outcome.ok || outcome.result === null) {

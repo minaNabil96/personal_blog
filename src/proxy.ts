@@ -72,7 +72,8 @@ function isAssetRequest(pathname: string): boolean {
     SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     pathname === "/manifest.json" ||
     pathname === "/robots.txt" ||
-    /\.(png|jpg|jpeg|gif|webp|svg|ico|css|js|json|xml|woff2?)$/.test(pathname)
+    pathname === "/ping.txt" ||
+    /\.(png|jpg|jpeg|gif|webp|svg|ico|css|js|json|xml|txt|woff2?)$/.test(pathname)
   );
 }
 
@@ -169,5 +170,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|api|robots.txt|favicon|images|static).*)"],
+  matcher: ["/((?!_next/static|_next/image|api|robots.txt|ping.txt|favicon|images|static).*)"],
 };

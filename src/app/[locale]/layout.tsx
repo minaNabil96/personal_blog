@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navbar, Footer } from '@/components/layout'
+import { ConnectionKeepAlive } from '@/components/ConnectionKeepAlive'
 import { hasAuthCookie } from '@/lib/supabase/server'
 
 type Props = {
@@ -18,6 +19,7 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <div dir={dir} className="flex min-h-screen flex-col bg-zinc-950 text-zinc-100">
+      <ConnectionKeepAlive />
       <Navbar isAuthenticated={isAuthenticated} />
       <main className="flex-1">{children}</main>
       <Footer />
