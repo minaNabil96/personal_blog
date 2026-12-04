@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { Check, Copy } from 'lucide-react'
 import DOMPurify from 'dompurify'
-import hljs from 'highlight.js'
+import { hljs } from '@/lib/highlight'
 import 'highlight.js/styles/github-dark.css'
 
 interface CodeBlockProps {
