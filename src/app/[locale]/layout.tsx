@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 import { Navbar, Footer } from '@/components/layout'
 import { ConnectionKeepAlive } from '@/components/ConnectionKeepAlive'
+import { StaleBuildBanner } from '@/components/StaleBuildBanner'
 import { JsonLd } from '@/components/JsonLd'
 import { LocaleHtmlAttributes } from '@/components/LocaleHtmlAttributes'
 import { hasAuthCookie } from '@/lib/supabase/server'
@@ -40,6 +41,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         data={[organizationSchema(), websiteSchema(locale), personSchema(locale)]}
       />
       <ConnectionKeepAlive />
+      <StaleBuildBanner />
       <Navbar isAuthenticated={isAuthenticated} />
       <main className="flex-1">{children}</main>
       <Footer />
