@@ -1,82 +1,126 @@
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { getDictionary } from '@/lib/i18n/dictionaries'
 import { createClient } from '@/lib/supabase/server'
 import { getLoveData } from '@/actions/loves'
 import ArticleDetail from '@/components/blog/ArticleDetail'
+import { JsonLd } from '@/components/JsonLd'
+import { articleSchema, breadcrumbSchema } from '@/lib/seo/schema'
+import { DEFAULT_LOCALE, OG_LOCALE, SITE_NAME, SITE_URL, isLocale, type Locale } from '@/lib/seo/site'
 import type { Metadata } from 'next'
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { locale, slug } = await params
-  const supabase = await createClient()
+const POST_FIELDS =
+  'id, slug, cover_image, category, published, created_at, updated_at, author_id, authors(username, avatar_url), post_translations(language, title, description, content)'
 
-  const { data: post } = await supabase
+/** Shared by `generateMetadata` and the page so the post is fetched once. */
+const getPost = cache(async (slug: string) => {
+  const supabase = await createClient()
+  const { data } = await supabase
     .from('posts')
-    .select('id, slug, cover_image, category, published, created_at, author_id, authors(username, avatar_url), post_translations(language, title, description, content)')
+    .select(POST_FIELDS)
     .eq('slug', slug)
     .eq('published', true)
     .single()
+  return data
+})
 
-  if (!post) return { title: 'Not Found' }
+function availableLocales(
+  translations: { language: string; content: unknown }[]
+): Locale[] {
+  return translations
+    // An empty translation row is not a translated article: the page would show
+    // the fallback text under this language's URL.
+    .filter((translation) => typeof translation.content === 'string' && translation.content.trim().length > 0)
+    .map((translation) => translation.language)
+    .filter(isLocale)
+}
 
-  const translation = post.post_translations?.find(t => t.language === locale) || post.post_translations?.[0]
-  const authorData = post.authors as { username?: string; avatar_url?: string | null } | null
+function absoluteImage(image: string | null): string {
+  if (!image) return `${SITE_URL}/og-default.png`
+  return image.startsWith('http') ? image : `${SITE_URL}${image}`
+}
 
-  const siteUrl = 'https://personalblog-phi-six.vercel.app'
-  const articleUrl = `${siteUrl}/${locale}/blog/${slug}`
-  const ogImage = post.cover_image 
-    ? (post.cover_image.startsWith('http') ? post.cover_image : `${siteUrl}${post.cover_image}`)
-    : `${siteUrl}/og-default.png`
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale: rawLocale, slug } = await params
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE
+  const post = await getPost(slug)
+
+  if (!post) {
+    return { title: 'Article not found', robots: { index: false, follow: true } }
+  }
+
+  const translations = post.post_translations ?? []
+  const locales = availableLocales(translations)
+  const translation = translations.find((t) => t.language === locale) ?? translations[0]
+
+  // When the article is not translated into this locale, the page shows the
+  // fallback language. That is duplicate content, so point search engines at
+  // the version that actually owns the text.
+  const hasTranslation = locales.includes(locale)
+  const canonicalLocale = hasTranslation ? locale : locales[0] ?? DEFAULT_LOCALE
+
+  const languages: Record<string, string> = {}
+  for (const available of locales) {
+    languages[available] = `/${available}/blog/${slug}`
+  }
+  if (locales.includes(DEFAULT_LOCALE)) {
+    languages['x-default'] = `/${DEFAULT_LOCALE}/blog/${slug}`
+  }
+
+  const title = translation?.title || 'Article'
+  const description =
+    translation?.description ||
+    `${SITE_NAME}: articles about programming, technology and AI`
 
   return {
-    title: translation?.title || 'Article',
-    description: translation?.description || "Mina N. F.'s personal blog about programming, technology, and AI",
-    metadataBase: new URL(siteUrl),
+    title: { absolute: title },
+    description,
+    alternates: {
+      canonical: `/${canonicalLocale}/blog/${slug}`,
+      languages: Object.keys(languages).length > 0 ? languages : undefined,
+    },
+    robots: hasTranslation ? undefined : { index: false, follow: true },
     openGraph: {
       type: 'article',
-      locale,
-      url: articleUrl,
-      siteName: "Mina's tech",
-      title: translation?.title || 'Article',
-      description: translation?.description || "Mina N. F.'s personal blog",
+      locale: OG_LOCALE[locale],
+      url: `/${canonicalLocale}/blog/${slug}`,
+      siteName: SITE_NAME,
+      title,
+      description,
       publishedTime: post.created_at,
-      authors: authorData?.username || 'Mina N. F.',
+      modifiedTime: post.updated_at,
+      authors: [SITE_NAME],
       images: [
         {
-          url: ogImage,
+          url: absoluteImage(post.cover_image),
           width: 1200,
           height: 630,
-          alt: translation?.title || 'Article',
+          alt: title,
         },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      site: '@minas_tech',
-      creator: '@minas_tech',
-      title: translation?.title || 'Article',
-      description: translation?.description || "Mina N. F.'s personal blog",
-      images: [ogImage],
+      title,
+      description,
+      images: [absoluteImage(post.cover_image)],
     },
   }
 }
 
 export default async function ArticlePage({ params }: Props) {
-  const { locale, slug } = await params
-  const dict = await getDictionary(locale as 'ar' | 'en' | 'ru')
-  const supabase = await createClient()
-
-  const { data: post } = await supabase
-    .from('posts')
-    .select('id, slug, cover_image, category, published, created_at, author_id, authors(username, avatar_url), post_translations(language, title, description, content)')
-    .eq('slug', slug)
-    .eq('published', true)
-    .single()
+  const { locale: rawLocale, slug } = await params
+  const locale = isLocale(rawLocale) ? rawLocale : DEFAULT_LOCALE
+  const dict = await getDictionary(locale)
+  const post = await getPost(slug)
 
   if (!post) notFound()
+
+  const supabase = await createClient()
 
   const { data: relatedRaw } = await supabase
     .from('posts')
@@ -88,7 +132,7 @@ export default async function ArticlePage({ params }: Props) {
     .limit(2)
 
   const relatedPosts = (relatedRaw || []).map((p) => {
-    const t = p.post_translations?.find(pt => pt.language === locale) || p.post_translations?.[0]
+    const t = p.post_translations?.find((pt) => pt.language === locale) || p.post_translations?.[0]
     return {
       id: p.id,
       title: t?.title || '',
@@ -99,7 +143,8 @@ export default async function ArticlePage({ params }: Props) {
     }
   })
 
-  const translation = post.post_translations?.find(t => t.language === locale) || post.post_translations?.[0]
+  const translation =
+    post.post_translations?.find((t) => t.language === locale) || post.post_translations?.[0]
 
   const authorData = post.authors as { username?: string; avatar_url?: string | null } | null
   const article = {
@@ -119,12 +164,32 @@ export default async function ArticlePage({ params }: Props) {
   const loveData = await getLoveData(post.id)
 
   return (
-    <ArticleDetail
-      dictionary={dict}
-      post={article}
-      relatedPosts={relatedPosts}
-      loveCount={loveData.count}
-      userLoved={loveData.loved}
-    />
+    <>
+      <JsonLd
+        data={[
+          articleSchema({
+            locale,
+            slug: post.slug,
+            title: article.title,
+            description: article.excerpt,
+            image: absoluteImage(post.cover_image),
+            publishedAt: post.created_at,
+            updatedAt: post.updated_at,
+          }),
+          breadcrumbSchema(locale, [
+            { name: dict.nav.home, path: '' },
+            { name: dict.nav.blog, path: '/blog' },
+            { name: article.title, path: `/blog/${post.slug}` },
+          ]),
+        ]}
+      />
+      <ArticleDetail
+        dictionary={dict}
+        post={article}
+        relatedPosts={relatedPosts}
+        loveCount={loveData.count}
+        userLoved={loveData.loved}
+      />
+    </>
   )
 }

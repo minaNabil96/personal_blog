@@ -1,6 +1,9 @@
 import { getDictionary } from '@/lib/i18n/dictionaries'
 import { createClient } from '@/lib/supabase/server'
 import BlogList from '@/components/blog/BlogList'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { pageCopy } from '@/lib/seo/copy'
+import { DEFAULT_LOCALE, isLocale } from '@/lib/seo/site'
 import type { Metadata } from 'next'
 
 type Props = {
@@ -10,40 +13,30 @@ type Props = {
 
 const POSTS_PER_PAGE = 12
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { locale } = await params
-  const siteUrl = 'https://personalblog-phi-six.vercel.app'
-  const ogImageUrl = `${siteUrl}/og-default.png`
-  
-  return {
-    title: 'Blog',
-    description: 'Latest articles about programming, technology, and AI',
-    metadataBase: new URL(siteUrl),
-    openGraph: {
-      type: 'website',
-      locale,
-      url: `${siteUrl}/${locale}/blog`,
-      siteName: "Mina's tech",
-      title: 'Blog | Mina&apos;s tech',
-      description: 'Latest articles about programming, technology, and AI',
-      images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: 'Blog | Mina&apos;s tech',
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      site: '@minas_tech',
-      creator: '@minas_tech',
-      title: 'Blog | Mina&apos;s tech',
-      description: 'Latest articles about programming, technology, and AI',
-      images: [ogImageUrl],
-    },
+  const { page, q } = await searchParams
+  const currentLocale = isLocale(locale) ? locale : DEFAULT_LOCALE
+  const base = pageMetadata('blog', '/blog', currentLocale)
+  const search = (q || '').trim()
+
+  // A search results page is not content: keep it out of the index but let
+  // crawlers follow the links to real articles.
+  if (search) {
+    return { ...base, robots: { index: false, follow: true } }
   }
+
+  const currentPage = Math.max(1, Number(page) || 1)
+  if (currentPage > 1) {
+    return {
+      ...base,
+      title: { absolute: `${pageCopy('blog', currentLocale).title} — Page ${currentPage}` },
+      // Paginated pages must canonicalise to themselves, not to page 1.
+      alternates: { canonical: `/${currentLocale}/blog?page=${currentPage}` },
+    }
+  }
+
+  return base
 }
 
 export default async function BlogPage({ params, searchParams }: Props) {

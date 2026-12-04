@@ -71,6 +71,7 @@ function isAssetRequest(pathname: string): boolean {
   return (
     SKIP_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
     pathname === "/manifest.json" ||
+    pathname === "/manifest.webmanifest" ||
     pathname === "/robots.txt" ||
     pathname === "/ping.txt" ||
     /\.(png|jpg|jpeg|gif|webp|svg|ico|css|js|json|xml|txt|woff2?)$/.test(pathname)
@@ -120,7 +121,13 @@ const fetchWithTimeout: typeof fetch = (input, init) => {
  * the usual request stays a cheap cookie read.
  */
 async function refreshSession(request: NextRequest): Promise<NextResponse> {
-  let response = NextResponse.next({ request });
+  // The root layout renders <html lang dir> but has no access to route params,
+  // so the locale is forwarded as a request header it can read.
+  const requestHeaders = new Headers(request.headers);
+  const pathLocale = getLocaleFromPath(request.nextUrl.pathname);
+  if (pathLocale) requestHeaders.set("x-locale", pathLocale);
+
+  let response = NextResponse.next({ request: { headers: requestHeaders } });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -135,7 +142,7 @@ async function refreshSession(request: NextRequest): Promise<NextResponse> {
       setAll(cookiesToSet) {
         // Send the renewed cookies to this render and to the browser.
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = NextResponse.next({ request: { headers: requestHeaders } });
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, options)
         );

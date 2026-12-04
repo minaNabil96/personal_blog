@@ -3,6 +3,8 @@ import HeroSection from '@/components/home/HeroSection'
 import FeaturedProjects from '@/components/home/FeaturedProjects'
 import LatestArticles from '@/components/home/LatestArticles'
 import { createClient } from '@/lib/supabase/server'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { DEFAULT_LOCALE, isLocale } from '@/lib/seo/site'
 import type { Metadata } from 'next'
 
 type Props = {
@@ -11,38 +13,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params
-  const siteUrl = 'https://personalblog-phi-six.vercel.app'
-  const ogImageUrl = `${siteUrl}/og-default.png`
-  
-  return {
-    title: "Mina's tech",
-    description: "Mina N. F.'s personal blog about programming, technology, and AI",
-    metadataBase: new URL(siteUrl),
-    openGraph: {
-      type: 'website',
-      locale,
-      url: `${siteUrl}/${locale}`,
-      siteName: "Mina's tech",
-      title: "Mina's tech",
-      description: "Mina N. F.'s personal blog about programming, technology, and AI",
-      images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: "Mina's tech",
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      site: '@minas_tech',
-      creator: '@minas_tech',
-      title: "Mina's tech",
-      description: "Mina N. F.'s personal blog about programming, technology, and AI",
-      images: [ogImageUrl],
-    },
-  }
+  return pageMetadata('home', '', isLocale(locale) ? locale : DEFAULT_LOCALE)
 }
 
 export default async function HomePage({ params }: Props) {

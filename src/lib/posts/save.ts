@@ -88,6 +88,8 @@ function parsePostForm(formData: FormData) {
 function revalidate(locale: string) {
   revalidatePath(`/${locale}/dashboard/posts`)
   revalidatePath(`/${locale}/blog`)
+  // The sitemap is ISR-cached; publishing must not wait an hour for a crawl.
+  revalidatePath('/sitemap.xml')
 }
 
 export async function createPostRecord(userId: string, formData: FormData): Promise<SaveResult> {

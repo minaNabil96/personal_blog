@@ -1,6 +1,8 @@
 import { getDictionary } from '@/lib/i18n/dictionaries'
 import { createClient } from '@/lib/supabase/server'
 import ProjectsGrid from '@/components/projects/ProjectsGrid'
+import { pageMetadata } from '@/lib/seo/metadata'
+import { DEFAULT_LOCALE, isLocale } from '@/lib/seo/site'
 import type { Metadata } from 'next'
 
 type Props = {
@@ -9,38 +11,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params
-  const siteUrl = 'https://personalblog-phi-six.vercel.app'
-  const ogImageUrl = `${siteUrl}/og-default.png`
-  
-  return {
-    title: 'Projects',
-    description: 'A collection of my projects and open-source work',
-    metadataBase: new URL(siteUrl),
-    openGraph: {
-      type: 'website',
-      locale,
-      url: `${siteUrl}/${locale}/projects`,
-      siteName: "Mina's tech",
-      title: 'Projects | Mina&apos;s tech',
-      description: 'A collection of my projects and open-source work',
-      images: [
-        {
-          url: ogImageUrl,
-          width: 1200,
-          height: 630,
-          alt: 'Projects | Mina&apos;s tech',
-        },
-      ],
-    },
-    twitter: {
-      card: 'summary_large_image',
-      site: '@minas_tech',
-      creator: '@minas_tech',
-      title: 'Projects | Mina&apos;s tech',
-      description: 'A collection of my projects and open-source work',
-      images: [ogImageUrl],
-    },
-  }
+  return pageMetadata('projects', '/projects', isLocale(locale) ? locale : DEFAULT_LOCALE)
 }
 
 export default async function ProjectsPage({ params }: Props) {

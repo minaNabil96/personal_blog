@@ -1,39 +1,52 @@
 import type { ReactNode } from 'react'
 import type { Metadata } from 'next'
+import { headers } from 'next/headers'
 import '@fontsource/tajawal/400.css'
 import '@fontsource/tajawal/700.css'
 import './globals.css'
 import Providers from '@/components/providers'
+import { AUTHOR_NAME, DEFAULT_LOCALE, HTML_LANG, SITE_NAME, SITE_URL, isLocale } from '@/lib/seo/site'
 
-const siteUrl = 'https://personalblog-phi-six.vercel.app'
-const defaultOgImage = `${siteUrl}/og-default.png`
+const defaultOgImage = `${SITE_URL}/og-default.png`
 
+/**
+ * Any metadata field named here is inherited by every page, so pages only
+ * declare their own title/description/canonical (see `lib/seo/metadata.ts`).
+ */
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
-    template: `%s | Mina's tech`,
-    default: "Mina's tech",
+    template: `%s | ${SITE_NAME}`,
+    default: SITE_NAME,
   },
-  description: "Mina N. F.'s personal blog about programming, technology, and AI",
+  description: `${AUTHOR_NAME}'s personal blog about programming, technology, and AI`,
+  applicationName: SITE_NAME,
+  authors: [{ name: AUTHOR_NAME, url: `${SITE_URL}/en/about` }],
+  creator: AUTHOR_NAME,
+  publisher: AUTHOR_NAME,
   openGraph: {
     type: 'website',
-    siteName: "Mina's tech",
-    title: "Mina's tech",
-    description: "Mina N. F.'s personal blog about programming, technology, and AI",
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: `${AUTHOR_NAME}'s personal blog about programming, technology, and AI`,
     images: [
       {
         url: defaultOgImage,
         width: 1200,
         height: 630,
-        alt: "Mina's tech",
+        alt: SITE_NAME,
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: "Mina's tech",
-    description: "Mina N. F.'s personal blog about programming, technology, and AI",
+    title: SITE_NAME,
+    description: `${AUTHOR_NAME}'s personal blog about programming, technology, and AI`,
     images: [defaultOgImage],
+  },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+    yandex: process.env.NEXT_PUBLIC_YANDEX_VERIFICATION,
   },
   icons: {
     icon: [
@@ -45,9 +58,20 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // The root layout cannot read route params, so the proxy forwards the locale
+  // as a request header. Without it /ar renders with lang="en", which search
+  // engines read as "this page is English".
+  const requestHeaders = await headers()
+  const headerLocale = requestHeaders.get('x-locale')
+  const locale = isLocale(headerLocale) ? headerLocale : DEFAULT_LOCALE
+
   return (
-    <html lang="en" className="antialiased">
+    <html
+      lang={HTML_LANG[locale]}
+      dir={locale === 'ar' ? 'rtl' : 'ltr'}
+      className="antialiased"
+    >
       <body className="min-h-screen font-['Tajawal',sans-serif]">
         <Providers>{children}</Providers>
       </body>

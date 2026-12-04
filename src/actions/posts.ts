@@ -41,6 +41,7 @@ export async function deletePost(formData: FormData) {
 
     revalidatePath(`/${locale}/dashboard/posts`)
     revalidatePath(`/${locale}/blog`)
+    revalidatePath('/sitemap.xml')
     return { success: true }
   } catch (e) {
     return failure('deletePost', e)

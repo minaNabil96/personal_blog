@@ -51,6 +51,13 @@ const nextConfig: NextConfig = {
       },
     ]
   },
+  async rewrites() {
+    return [
+      // Next 16 serves the manifest at /manifest.webmanifest; keep the old URL
+      // working instead of letting it fall through to the [locale] route.
+      { source: '/manifest.json', destination: '/manifest.webmanifest' },
+    ]
+  },
 }
 
 export default nextConfig
